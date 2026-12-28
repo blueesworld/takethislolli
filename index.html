@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Der fünfte Platz</title>
+<title>Lerngruppe – Meeting</title>
 <style>
 *{box-sizing:border-box;margin:0}
-body{background:#07090a;color:#d9ddd8;font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+body{background:#1a1a1a;color:#eee;font:15px/1.4 system-ui,sans-serif;min-height:100vh}
 [hidden]{display:none!important}
-#start{max-width:420px;margin:auto;padding:14vh 24px}
-h1{font:400 44px/1.1 Georgia,serif;margin-bottom:16px}
-p{color:#929a94;margin-bottom:16px}
+#start{max-width:360px;margin:auto;padding:16vh 24px}
+h1{font-size:22px;margin-bottom:8px}
+p{color:#aaa;margin-bottom:16px;font-size:13px}
+#top{display:flex;justify-content:space-between;padding:6px 2px;color:#bbb;font-size:13px}
 input,button{font:inherit;width:100%;padding:14px;border-radius:6px;border:1px solid #38403b;background:#121614;color:inherit;margin-bottom:12px}
-button{cursor:pointer;background:#d9ddd8;color:#07090a}
+button{cursor:pointer;background:#0b6cf0;border:0;color:#fff}
 #call{max-width:980px;margin:auto;padding:8px}
 #grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 canvas{width:100%;display:block;background:#000;border-radius:4px}
@@ -26,13 +27,14 @@ canvas{width:100%;display:block;background:#000;border-radius:4px}
 </head>
 <body>
 <div id="start">
-  <h1>Der fünfte Platz</h1>
-  <p>Sam, Nina und Anna warten im Videocall auf dich. Vier Plätze. Setz Kopfhörer auf und mach das Licht aus.</p>
+  <h1>Lerngruppe</h1>
+  <p>Sam, Nina und Anna sind schon im Meeting.</p>
   <input id="name" maxlength="20" placeholder="Dein Vorname" autocomplete="off">
-  <button id="go">Dem Anruf beitreten</button>
+  <button id="go">Beitreten</button>
   <p id="msg">Horrorspiel mit lauten Schreckmomenten und Bildstörungen. Kamera und Ton bleiben auf deinem Gerät.</p>
 </div>
 <div id="call" hidden>
+  <div id="top"><span>Lerngruppe</span><span id="time">00:00</span></div>
   <div id="grid"></div>
   <div id="sub" aria-live="polite"></div>
   <div id="bar"><div id="mic"><i></i></div><button id="end">Auflegen</button></div>
@@ -45,25 +47,29 @@ const me=document.createElement('video');me.muted=true;me.playsInline=true;
 
 function tile(id,label){
   const c=document.createElement('canvas');c.width=480;c.height=360;$('#grid').append(c);
-  const v=document.createElement('video');
-  if(['sam','nina','anna'].includes(id)){v.src=id+'.mp4';v.muted=v.loop=v.playsInline=true;v.play().catch(()=>{})}
-  tiles[id]={x:c.getContext('2d'),v,label,talk:false,dark:0,glitch:0,gone:false,photo:false};
+  const clips={};
+  for(const k of {sam:['ruhe','angst','tuer','weg'],nina:['ruhe','angst','dunkel'],anna:['ruhe','starr']}[id]||[]){
+    const v=document.createElement('video');v.muted=v.playsInline=true;v.preload='auto';v.loop=k!=='tuer';
+    v.src=id+(k==='ruhe'?'':'_'+k)+'.mp4';clips[k]=v;
+  }
+  clips.ruhe?.play().catch(()=>{});
+  tiles[id]={x:c.getContext('2d'),clips,v:clips.ruhe,label,talk:false,dark:0,glitch:0,gone:false,photo:false};
 }
 function cover(x,src,w,h){
   const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw)return;
   const s=Math.max(w/sw,h/sh);x.drawImage(src,(w-sw*s)/2,(h-sh*s)/2,sw*s,sh*s);
 }
-// Platzhalter, solange keine echten Videos (sam.mp4 usw.) vorhanden sind
-function room(x,id,t,talk){
-  const hue={sam:210,nina:30,anna:120}[id]||0,g=x.createRadialGradient(100,90,20,200,180,420);
-  g.addColorStop(0,`hsl(${hue},18%,24%)`);g.addColorStop(1,'#030404');x.fillStyle=g;x.fillRect(0,0,480,360);
-  x.fillStyle='#020303';x.fillRect(350,60,90,300);
-  const y=170+Math.sin(t/900+hue)*3;
-  x.fillStyle='#0b0d0d';x.beginPath();x.ellipse(220,y,55,70,0,0,7);x.fill();
-  x.beginPath();x.ellipse(220,390,140,140,0,0,7);x.fill();
-  x.fillStyle='#8a8f88';x.fillRect(198,y-10,9,3);x.fillRect(234,y-10,9,3);
-  x.fillRect(208,y+28,26,talk?3+rnd()*9:2);
+// Ohne Video sieht die Kachel aus wie "Kamera aus"
+function off(x,o){
+  x.fillStyle='#242424';x.fillRect(0,0,480,360);x.fillStyle='#5b5f66';x.beginPath();x.arc(240,180,60,0,7);x.fill();
+  x.fillStyle='#fff';x.font='52px system-ui';x.textAlign='center';x.fillText(o.label[0],240,198);
 }
+// Spielt eine Szene ab, falls die Datei da ist
+function show(id,k){
+  const o=tiles[id],v=o.clips[k];if(!v||v.readyState<2)return false;
+  o.v?.pause();o.v=v;v.currentTime=0;v.play().catch(()=>{});return true;
+}
+const ghost=new Image();ghost.src='gestalt.png';
 function draw(t){
   if(an){const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);
     level=Math.sqrt(d.reduce((a,b)=>a+(b-128)**2,0)/d.length)/128;peak=Math.max(peak,level);
@@ -78,12 +84,14 @@ function draw(t){
       const src=id==='five'?(past[0]||me):me;
       if(id==='five')x.filter='grayscale(.8) brightness(.7)';
       cover(x,src,480,360);
-    }else if(o.v.readyState>1)cover(x,o.v,480,360);
-    else room(x,id,t,o.talk);
+    }else if(o.v?.readyState>1)cover(x,o.v,480,360);
+    else off(x,o);
     x.restore();
     if(figure&&(id==='five'||(id==='you'&&figure>1))){
-      x.fillStyle='rgba(0,0,0,.88)';x.beginPath();x.ellipse(70,120,38,54,.2,0,7);x.ellipse(60,330,75,190,0,0,7);x.fill();
-      x.fillStyle='#ddd';x.fillRect(56,108,5,3);x.fillRect(79,110,5,3);
+      x.save();
+      if(ghost.width){x.filter='brightness(.45) blur(1px)';x.drawImage(ghost,0,40,320*ghost.width/ghost.height,320)}
+      else{x.filter='blur(14px)';x.fillStyle='#000c';x.beginPath();x.ellipse(60,130,34,48,0,0,7);x.ellipse(50,330,70,170,0,0,7);x.fill()}
+      x.restore();
     }
     if(o.dark){x.fillStyle=`rgba(0,0,0,${o.dark})`;x.fillRect(0,0,480,360)}
     if(o.glitch){for(let i=0;i<14;i++){const y=rnd()*340;x.drawImage(x.canvas,0,y,480,18,(rnd()-.5)*120*o.glitch,y,480,18)}}
@@ -149,20 +157,21 @@ async function story(){
   await say('sam','Hinter dir hat sich gerade die Tür bewegt. Dreh dich mal um.','s4');
   await wait(4000);
   await say('nina','Sam, hör auf. Das ist nicht witzig.','n3');
-  sam.glitch=.4;tone(48,.25,4,'sine');
+  show('sam','angst');tone(48,.25,4,'sine');
   await say('sam','Das bin nicht ich. Mein Bild hängt. Da klopft jemand bei mir.','s5');
-  sam.glitch=1;bang();await wait(900);sam.gone=true;sam.glitch=0;sam.label='Sam hat den Anruf verlassen';
+  if(show('sam','tuer')){await wait(6000);bang()}
+  if(!show('sam','weg')){sam.glitch=1;bang();await wait(900);sam.gone=true;sam.glitch=0;sam.label='Sam hat den Anruf verlassen'}
   await wait(3000);
   await say('nina','Sam? Ich ruf ihn an.','n4');
   for(let i=0;i<3;i++){tone(440,.1,.7,'sine');await wait(1400)}
   await say('nina',`${name}, der Klingelton. Der kommt aus deiner Richtung.`,'n5');
-  nina.dark=.6;await say('nina','Bei mir ist gerade das Licht ausgegangen.','n6');
-  nina.dark=.93;await say('nina','Jemand atmet neben mir. Bitte bleib im Anruf.','n7');
+  show('nina','angst');const licht=show('nina','dunkel');if(!licht)nina.dark=.6;await say('nina','Bei mir ist gerade das Licht ausgegangen.','n6');
+  if(!licht)nina.dark=.93;await say('nina','Jemand atmet neben mir. Bitte bleib im Anruf.','n7');
   await wait(2500);nina.glitch=1;bang();await wait(1000);nina.gone=true;nina.label='Verbindung verloren';
   await wait(4000);
   await say('anna','Endlich sind sie still.','a1');
   await say('anna',`Ich habe auf dich gewartet, ${name}. Es gibt hier nur vier Plätze.`,'a2');
-  anna.photo=true;anna.label=name;tone(70,.3,6);
+  if(!show('anna','starr'))anna.photo=true;anna.label=name;tone(70,.3,6);
   await say('anna','Ich sehe jetzt aus wie du. Also brauchst du deinen Platz nicht mehr.','a3');
   await wait(2500);
   tile('five',name);delay=true;document.title=name+' ist beigetreten';
@@ -199,7 +208,8 @@ $('#go').onclick=async()=>{
   tile('sam','Sam');tile('nina','Nina');tile('anna','Anna');tile('you',name+' (du)');
   // Doppelgänger: dein Bild mit 4 Sekunden Verzögerung
   setInterval(()=>{past.push(snap());if(past.length>40)past.shift()},100);
-  tone(52,.05,200,'sine');requestAnimationFrame(draw);story();
+  let sek=0;setInterval(()=>{sek++;$('#time').textContent=new Date(sek*1000).toISOString().slice(14,19)},1000);
+ requestAnimationFrame(draw);story();
 };
 // Erster Klick: Warnung im Spiel. Zweiter Klick: wirklich raus.
 $('#end').onclick=()=>{
