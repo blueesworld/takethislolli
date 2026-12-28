@@ -47,29 +47,68 @@ const me=document.createElement('video');me.muted=true;me.playsInline=true;
 
 function tile(id,label){
   const c=document.createElement('canvas');c.width=480;c.height=360;$('#grid').append(c);
-  const clips={};
-  for(const k of {sam:['ruhe','angst','tuer','weg'],nina:['ruhe','angst','dunkel'],anna:['ruhe','starr']}[id]||[]){
-    const v=document.createElement('video');v.muted=v.playsInline=true;v.preload='auto';v.loop=k!=='tuer';
-    v.src=id+(k==='ruhe'?'':'_'+k)+'.mp4';clips[k]=v;
-  }
-  clips.ruhe?.play().catch(()=>{});
-  tiles[id]={x:c.getContext('2d'),clips,v:clips.ruhe,label,talk:false,dark:0,glitch:0,gone:false,photo:false};
+  tiles[id]={x:c.getContext('2d'),door:0,open:0,man:0,fear:0,away:0,stare:0,label,talk:false,dark:0,glitch:0,gone:false,photo:false};
 }
 function cover(x,src,w,h){
   const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw)return;
   const s=Math.max(w/sw,h/sh);x.drawImage(src,(w-sw*s)/2,(h-sh*s)/2,sw*s,sh*s);
 }
-// Ohne Video sieht die Kachel aus wie "Kamera aus"
-function off(x,o){
-  x.fillStyle='#242424';x.fillRect(0,0,480,360);x.fillStyle='#5b5f66';x.beginPath();x.arc(240,180,60,0,7);x.fill();
-  x.fillStyle='#fff';x.font='52px system-ui';x.textAlign='center';x.fillText(o.label[0],240,198);
+const box=(x,c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a,b,w,h)};
+const oval=(x,c,a,b,w,h)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,w,h,0,0,7);x.fill()};
+function monster(x,a,b,k){
+  x.save();x.translate(a,b);x.scale(k,k);
+  oval(x,'#040404',0,105,30,100);
+  x.strokeStyle='#050505';x.lineWidth=9;x.beginPath();x.moveTo(-18,50);x.lineTo(-50,190);x.moveTo(18,50);x.lineTo(46,195);x.stroke();
+  oval(x,'#b9b5a8',0,0,21,34);oval(x,'#000',-8,-7,6,9);oval(x,'#000',9,-5,6,8);
+  oval(x,'#eee',-8,-6,1.5,1.5);oval(x,'#eee',9,-4,1.5,1.5);oval(x,'#120000',1,18,7,11+rnd()*3);
+  x.restore();
 }
-// Spielt eine Szene ab, falls die Datei da ist
-function show(id,k){
-  const o=tiles[id],v=o.clips[k];if(!v||v.readyState<2)return false;
-  o.v?.pause();o.v=v;v.currentTime=0;v.play().catch(()=>{});return true;
+function room(x,id,o,t){
+  const [wall,shirt,hair]={sam:['#35414e','#27303a','#2b1d12'],nina:['#57453a','#6d2f3c','#6b3f1d'],anna:['#3b4a3d','#c9c6bd','#0c0a0a']}[id];
+  o.door+=(o.open-o.door)*.012;
+  box(x,wall,0,0,480,360);for(let i=0;i<480;i+=24)box(x,'#0001',i,0,9,300);
+  box(x,'#1d140f',0,300,480,60);box(x,'#0006',0,296,480,6);
+  if(id==='sam'){ // Regal mit Büchern
+    for(const y of [80,140]){box(x,'#24180f',20,y,120,7);for(let i=0;i<13;i++)box(x,`hsl(${i*47},30%,${22+i%3*7}%)`,24+i*8,y-30-i*7%13,7,30+i*7%13)}
+  }else{ // Fenster mit Regen
+    box(x,'#d8d2c4',26,44,112,128);box(x,'#0b1424',32,50,100,116);oval(x,'#c9d3e0',108,72,11,11);
+    x.strokeStyle='#9ab4d055';x.lineWidth=1;x.beginPath();for(let i=0;i<30;i++){const a=34+i*37%96,b=50+(t/3+i*53)%104;x.moveTo(a,b);x.lineTo(a-3,b+11)}x.stroke();
+    box(x,'#d8d2c4',80,50,4,116);box(x,'#5a1f24',14,36,22,150);box(x,'#5a1f24',130,36,22,150);
+  }
+  box(x,'#1b120c',172,42,56,70);box(x,'#8b8172',177,47,46,60);oval(x,'#2a221c',200,70,11,14);oval(x,'#2a221c',200,100,19,15);
+  const e=o.man?3:0;oval(x,'#fff',196-e,68,1.5,1.5);oval(x,'#fff',204-e,68,1.5,1.5);
+  // Tür mit Flur dahinter
+  box(x,'#241a13',340,50,108,252);box(x,'#000',347,57,94,243);
+  if(o.man)monster(x,405,112,.95);
+  const w=94*(1-o.door*.72);box(x,'#6a5342',441-w,57,w,243);
+  box(x,'#0003',441-w*.85,75,w*.7,85);box(x,'#0003',441-w*.85,180,w*.7,95);oval(x,'#c9a85c',448-w,180,4,4);
+  if(o.man&&o.door>.3)for(let i=0;i<4;i++)oval(x,'#b9b5a8',442-w,128+i*11,14,3.5);
+  // Lampe
+  const l=o.fear&&rnd()<.06?.1:.3,g=x.createRadialGradient(312,150,5,312,150,230);
+  g.addColorStop(0,`rgba(255,190,110,${l})`);g.addColorStop(1,'transparent');box(x,g,0,0,480,360);
+  box(x,'#111',310,160,4,140);x.fillStyle='#d9a866';x.beginPath();x.moveTo(296,135);x.lineTo(328,135);x.lineTo(340,165);x.lineTo(284,165);x.fill();
+  box(x,'#171210',150,190,150,170); // Stuhl
+  if(o.away)return;
+  const y=165+Math.sin(t/(o.fear?170:800))*(o.stare?0:2.5),cx=225;
+  if(id!=='sam')oval(x,hair,cx,y+28,66,98);
+  oval(x,shirt,cx,385,125,135);box(x,'#9c735c',cx-19,y+45,38,42);
+  const f=x.createRadialGradient(cx+22,y-12,8,cx,y,80);f.addColorStop(0,'#dbaa8b');f.addColorStop(1,'#5b3a2e');oval(x,f,cx,y,48,64);
+  oval(x,hair,cx,y-48,52,27);if(id!=='sam'){oval(x,hair,cx-46,y-6,13,50);oval(x,hair,cx+46,y-6,13,50)}
+  const blink=!o.stare&&t%3700<130,look=o.fear?4+Math.sin(t/300)*2:0;
+  for(const d of [-18,18]){
+    oval(x,'#3b241c88',cx+d,y-6,13,9);
+    oval(x,o.stare?'#000':'#e8e2da',cx+d,y-6,9,blink?1:o.fear?7:4.5);
+    if(!blink)oval(x,o.stare?'#fff':'#1c1410',cx+d+look,y-6,o.stare?1.5:3.5,o.stare?1.5:3.5);
+    box(x,hair,cx+d-11,y-21-o.fear*5,22,3);
+  }
+  box(x,'#8d5f4c',cx-3,y,6,19);
+  if(o.stare){x.strokeStyle='#2a0c0c';x.lineWidth=6;x.beginPath();x.arc(cx,y+8,32,.35,2.8);x.stroke()}
+  else oval(x,'#3a1414',cx,y+36,o.fear?10:15,o.talk?3+Math.abs(Math.sin(t/70))*8:o.fear?6:2);
 }
-const ghost=new Image();ghost.src='gestalt.png';
+function finish(x){ // Webcam-Rauschen und dunkle Ränder
+  for(let i=0;i<220;i++)box(x,rnd()<.5?'#fff1':'#0004',rnd()*480,rnd()*360,2,2);
+  const g=x.createRadialGradient(240,170,110,240,180,310);g.addColorStop(0,'transparent');g.addColorStop(1,'#000c');box(x,g,0,0,480,360);
+}
 function draw(t){
   if(an){const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);
     level=Math.sqrt(d.reduce((a,b)=>a+(b-128)**2,0)/d.length)/128;peak=Math.max(peak,level);
@@ -85,15 +124,11 @@ function draw(t){
       if(id==='five')x.filter='grayscale(.8) brightness(.7)';
       cover(x,src,480,360);
     }else if(o.v?.readyState>1)cover(x,o.v,480,360);
-    else off(x,o);
+    else room(x,id,o,t);
     x.restore();
-    if(figure&&(id==='five'||(id==='you'&&figure>1))){
-      x.save();
-      if(ghost.width){x.filter='brightness(.45) blur(1px)';x.drawImage(ghost,0,40,320*ghost.width/ghost.height,320)}
-      else{x.filter='blur(14px)';x.fillStyle='#000c';x.beginPath();x.ellipse(60,130,34,48,0,0,7);x.ellipse(50,330,70,170,0,0,7);x.fill()}
-      x.restore();
-    }
-    if(o.dark){x.fillStyle=`rgba(0,0,0,${o.dark})`;x.fillRect(0,0,480,360)}
+    if(figure&&(id==='five'||(id==='you'&&figure>1)))monster(x,75,110,figure>1?1.7:1.2);
+    if(!o.gone)finish(x);
+    if(o.dark){x.fillStyle=`rgba(0,0,0,${o.dark})`;x.fillRect(0,0,480,360);if(o.man){oval(x,'#fff',398,106,2,2);oval(x,'#fff',414,108,2,2)}}
     if(o.glitch){for(let i=0;i<14;i++){const y=rnd()*340;x.drawImage(x.canvas,0,y,480,18,(rnd()-.5)*120*o.glitch,y,480,18)}}
     x.fillStyle='#000a';x.fillRect(8,328,x.measureText(o.label).width+16,24);
     x.fillStyle='#fff';x.font='16px system-ui';x.fillText(o.label,16,345);
@@ -103,23 +138,40 @@ function draw(t){
 }
 function snap(){const c=document.createElement('canvas');c.width=320;c.height=240;cover(c.getContext('2d'),me,320,240);return c}
 
-// Eigene Sprachaufnahmen (s1.mp3 ...) haben Vorrang vor der Computerstimme
-async function say(id,text,file){
+const count={};
+function voiceFor(id){
+  const q=v=>/natural|neural|premium|enhanced|siri/i.test(v.name)?0:1;
+  const de=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('de')).sort((a,b)=>q(a)-q(b));
+  const list=de.filter(v=>(id==='sam'||id==='five'?/stefan|conrad|markus|yannick|martin|florian|killian|christoph|viktor|reed|eddy|\bmale/i:/katja|hedda|anna|petra|helena|amala|seraphina|vicki|marlene|sandy|shelley|google|female/i).test(v.name));
+  return {v:list[id==='anna'?list.length>1?1:0:0]||de[0],ok:list.length>0};
+}
+// Aufnahmen (sam1.mp3, nina1.mp3 ...) haben Vorrang vor der Computerstimme
+async function say(id,text){
   if(done)return;
-  const o=tiles[id];o.talk=true;
+  const o=tiles[id];o.talk=true;count[id]=(count[id]||0)+1;
   $('#sub').textContent=o.label+': '+text;
   await new Promise(res=>{
     const tts=()=>{
-      const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';
-      u.pitch={sam:.7,nina:1.3,anna:1,five:.1}[id];u.rate=id==='five'?.6:1;
-      const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('de')&&v.localService);if(v)u.voice=v;
-      u.onend=u.onerror=res;speechSynthesis.speak(u);setTimeout(res,1500+text.length*110);
+      const u=new SpeechSynthesisUtterance(text),{v,ok}=voiceFor(id);u.lang='de-DE';if(v)u.voice=v;
+      u.pitch=id==='five'?.2:id==='sam'?(ok?.95:.55):id==='nina'?1.15:.9;u.rate=id==='anna'||id==='five'?.8:1.05;
+      u.onend=u.onerror=res;speechSynthesis.speak(u);setTimeout(res,2000+text.length*110);
     };
-    if(!file)return tts();
-    const a=new Audio(file+'.mp3');a.onended=res;a.play().catch(tts);
+    const a=new Audio(id+count[id]+'.mp3');a.onended=res;a.play().catch(tts);
   });
-  o.talk=false;await wait(600);
+  o.talk=false;await wait(500);
 }
+function noise(dur,freq,vol,pan=0,type='lowpass',loop=false){
+  const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd()*2-1;
+  const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),p=ac.createStereoPanner();
+  n.buffer=b;n.loop=loop;f.type=type;f.frequency.value=freq;p.pan.value=pan;
+  g.gain.setValueAtTime(loop?vol:.001,ac.currentTime);
+  if(!loop){g.gain.linearRampToValueAtTime(vol,ac.currentTime+dur*.15);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur)}
+  n.connect(f).connect(g).connect(p).connect(ac.destination);n.start();
+}
+async function knock(pan){for(let i=0;i<3;i++){noise(.18,220,1,pan);await wait(420)}}
+async function creak(){for(let i=0;i<14;i++){tone(85+i*6+rnd()*30,.05,.16);await wait(130)}}
+async function breathe(pan){for(let i=0;i<3;i++){noise(1.1,900,.25,pan,'bandpass');await wait(1500)}}
+let bpm=0;async function heart(){while(!done){if(bpm){tone(52,.4,.15,'sine');await wait(180);tone(45,.3,.15,'sine')}await wait(bpm?60000/bpm:500)}}
 async function listen(ms){$('#sub').textContent='Du bist dran. Sprich.';peak=0;await wait(ms);return peak>.06}
 function record(ms){
   try{const r=new MediaRecorder(new MediaStream(stream.getAudioTracks())),p=[];
@@ -132,11 +184,11 @@ function tone(freq,vol,dur,type='sawtooth'){
   g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
   o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+dur);
 }
-function bang(){[55,311,466,932].forEach(f=>tone(f,.18,1.4));navigator.vibrate?.(600)}
+function bang(){[55,311,466,932,987,1480].forEach(f=>tone(f,.14,1.4));noise(1.2,3000,.5);navigator.vibrate?.(600)}
 async function scare(){
   const c=$('#scare'),x=c.getContext('2d');c.hidden=false;bang();
   for(let i=0;i<14;i++){
-    x.filter='grayscale(1) contrast(2.2) brightness(.8)';x.drawImage(photo,-i*14,-i*11,640+i*28,480+i*22);x.filter='none';
+    x.filter='grayscale(1) contrast(2.2) brightness(.8)';x.drawImage(photo,-i*14,-i*11,640+i*28,480+i*22);x.filter='none';if(i>5)monster(x,320,200+rnd()*20,3+i*.35);
     for(let j=0;j<8;j++){const y=rnd()*450;x.drawImage(c,0,y,640,30,(rnd()-.5)*90,y,640,30)}
     await wait(90);
   }
@@ -145,43 +197,46 @@ async function scare(){
 
 async function story(){
   const you=tiles.you,{sam,nina,anna}=tiles;
+  noise(3,1200,.04,0,'lowpass',true);heart();
   await wait(2000);
-  await say('sam',`Ah, da ist ja jemand. ${name}, oder? Hörst du uns?`,'s1');
-  if(!await listen(3500))await say('nina','Dein Mikro geht, ich sehe den Balken. Sag doch was.','n1');
-  await say('nina','Anna ist heute komisch. Sie hat seit zehn Minuten kein Wort gesagt.','n2');
-  await say('sam','Machen wir die Vorstellungsrunde. Sag laut deinen Namen.','s2');
-  record(3500);await listen(4000);
-  photo=snap();
-  await say('sam','Danke. Moment. Ist noch jemand bei dir im Zimmer?','s3');
-  await wait(2500);
-  await say('sam','Hinter dir hat sich gerade die Tür bewegt. Dreh dich mal um.','s4');
-  await wait(4000);
-  await say('nina','Sam, hör auf. Das ist nicht witzig.','n3');
-  show('sam','angst');tone(48,.25,4,'sine');
-  await say('sam','Das bin nicht ich. Mein Bild hängt. Da klopft jemand bei mir.','s5');
-  if(show('sam','tuer')){await wait(6000);bang()}
-  if(!show('sam','weg')){sam.glitch=1;bang();await wait(900);sam.gone=true;sam.glitch=0;sam.label='Sam hat den Anruf verlassen'}
-  await wait(3000);
-  await say('nina','Sam? Ich ruf ihn an.','n4');
-  for(let i=0;i<3;i++){tone(440,.1,.7,'sine');await wait(1400)}
-  await say('nina',`${name}, der Klingelton. Der kommt aus deiner Richtung.`,'n5');
-  show('nina','angst');const licht=show('nina','dunkel');if(!licht)nina.dark=.6;await say('nina','Bei mir ist gerade das Licht ausgegangen.','n6');
-  if(!licht)nina.dark=.93;await say('nina','Jemand atmet neben mir. Bitte bleib im Anruf.','n7');
-  await wait(2500);nina.glitch=1;bang();await wait(1000);nina.gone=true;nina.label='Verbindung verloren';
-  await wait(4000);
-  await say('anna','Endlich sind sie still.','a1');
-  await say('anna',`Ich habe auf dich gewartet, ${name}. Es gibt hier nur vier Plätze.`,'a2');
-  if(!show('anna','starr'))anna.photo=true;anna.label=name;tone(70,.3,6);
-  await say('anna','Ich sehe jetzt aus wie du. Also brauchst du deinen Platz nicht mehr.','a3');
-  await wait(2500);
-  tile('five',name);delay=true;document.title=name+' ist beigetreten';
-  $('#sub').textContent=name+' ist dem Anruf beigetreten.';
+  await say('sam',`Ey, endlich. ${name}, hörst du uns?`);
+  if(!await listen(3500))await say('nina','Dein Mikro geht doch. Sag mal was.');
+  await say('nina','Anna sitzt seit zwanzig Minuten so da. Ohne ein Wort.');
+  await say('sam','Sag mal laut deinen Namen. Vielleicht reagiert sie darauf.');
+  record(3500);await listen(4000);photo=snap();
+  await wait(2500);knock(.9);await wait(2000);bpm=65;
+  await say('sam','Habt ihr das gehört? Ich bin allein zu Hause.');
+  sam.fear=1;sam.open=.35;creak();await wait(2500);
+  await say('nina','Sam. Deine Tür. Hinter dir.');
+  await say('sam','Die war abgeschlossen. Ich schwöre, die war abgeschlossen.');
+  sam.open=1;creak();await wait(3000);sam.man=1;bpm=110;tone(40,.3,6);await wait(2500);
+  await say('nina','Da steht jemand! Sam, lauf!');
+  sam.glitch=1;bang();await wait(900);sam.glitch=0;sam.away=1;sam.man=0;sam.dark=.45;
+  await wait(5000);
+  await say('nina',`${name}, sein Stuhl ist leer. Bitte sag, dass du das auch siehst.`);
+  await listen(3000);
+  nina.fear=1;knock(-.9);await wait(1800);nina.open=.6;creak();
+  await say('nina','Das ist jetzt bei mir. Nein, nein, nein.');
+  nina.dark=.9;bpm=130;await wait(1500);breathe(-.8);
+  await say('nina','Es steht direkt neben mir. Ich darf nicht hinschauen.');
+  nina.man=1;nina.open=1;await wait(3500);
+  nina.dark=0;bang();await wait(350);nina.glitch=1;await wait(700);nina.gone=true;nina.label='Verbindung verloren';
+  bpm=0;await wait(6000);
+  anna.stare=1;tone(70,.2,8,'sine');await wait(3000);
+  await say('anna',`Jetzt sind wir endlich allein, ${name}.`);
+  anna.open=1;creak();await wait(2000);anna.man=1;
+  await say('anna','Dreh dich nicht um. Er mag es nicht, wenn man ihn ansieht.');
+  bpm=90;knock(.2);await wait(2500);breathe(.9);
+  await say('anna','Hörst du ihn? Er ist schon in deinem Zimmer.');
+  await wait(2000);anna.photo=true;anna.label=name;
+  await say('anna','Ich sehe jetzt aus wie du. Du brauchst deinen Platz nicht mehr.');
+  tile('five',name);document.title=name+' ist beigetreten';
+  $('#sub').textContent=name+' ist dem Meeting beigetreten.';
   await wait(6000);
-  if(voice){const a=new Audio(voice);a.preservesPitch=false;a.playbackRate=.72;a.play().catch(()=>{})}
-  await wait(4500);
-  figure=1;tone(40,.3,8,'sine');await wait(5000);
-  await say('five','Nicht umdrehen.');
-  figure=2;you.glitch=.15;await wait(3000);
+  if(voice){const a=new Audio(voice);a.preservesPitch=false;a.playbackRate=.7;a.play().catch(()=>{})}
+  await wait(4500);figure=1;bpm=140;breathe(-.3);await wait(5000);
+  await say('five','Nicht. Umdrehen.');
+  figure=2;you.glitch=.15;await wait(2500);bpm=0;await wait(1800);
   await scare();
   done=true;$('#grid').hidden=$('#bar').hidden=true;$('#sub').textContent='Der Anruf wurde beendet.';
   speechSynthesis.cancel();await wait(8000);
@@ -190,7 +245,7 @@ async function story(){
   you.label=name+' (Aufzeichnung läuft)';bang();
   $('#sub').textContent='Das bist nicht mehr du.';
   await wait(6000);
-  stream.getTracks().forEach(t=>t.stop());$('#grid').hidden=true;
+  stream.getTracks().forEach(t=>t.stop());ac.close();$('#grid').hidden=true;
   $('#sub').innerHTML='Ende. Kamera und Mikro sind aus. <button onclick="location.reload()">Nochmal spielen</button>';
 }
 
